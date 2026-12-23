@@ -20,3 +20,4 @@
 - [18] feat(layer3): compute 4-tick SoC temperature slope feature
 - [19] feat(layer3): clamp sigmoid outputs to [0, 1] probability bounds
 - [20] feat(layer3): apply bounded online bias correction to t+1s/t+5s/t+10s
+- [21] feat(layer4): implement multi-objective cost function J(L, E, T)
