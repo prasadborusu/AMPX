@@ -30,36 +30,112 @@ export const DEFAULT_BG_PACKAGES = [
   "com.spotify.music",
 ];
 
-function runAmpxMlInference(powerMw, socTempC, batTempC, bgCount) {
-  const soc = socTempC ?? batTempC ?? 35.0;
-  const raw = [
-    0.55, 0.35, 0.40, 0.45,
-    (soc - 25.0) / 35.0,
-    (batTempC - 24.0) / 26.0,
-    Math.min(1, (powerMw ?? 2000) / 7000.0),
-    bgCount / 12.0,
-    0.9,
-    0.35,
-    bgCount > 0 ? 0.55 : 0.1,
-    0.45, 0.40, 0.0, 0.0, 0.0,
-  ];
-  let x = raw.map((v, i) => (v - MODEL.scaler.mean[i]) / (MODEL.scaler.scale[i] || 1));
-  for (let l = 0; l < MODEL.layers.length; l++) {
-    const layer = MODEL.layers[l];
-    const isLast = l === MODEL.layers.length - 1;
-    const out = new Array(layer.bias.length);
-    for (let r = 0; r < layer.weights.length; r++) {
-      let s = layer.bias[r];
-      for (let c = 0; c < layer.weights[r].length; c++) s += layer.weights[r][c] * x[c];
-      out[r] = isLast ? 1 / (1 + Math.exp(-Math.max(-20, Math.min(20, s)))) : Math.max(0, s);
+function runAmpxMlInference(telemetry, cpuHist, gpuHist, tempHist) {
+  try {
+    const cpuTotal = 0.65 * telemetry.cpuBig + 0.35 * telemetry.cpuLittle;
+    cpuHist.push(cpuTotal);
+    gpuHist.push(telemetry.gpuLoad);
+    tempHist.push(telemetry.socTempC);
+    if (cpuHist.length > 5) cpuHist.shift();
+    if (gpuHist.length > 5) gpuHist.shift();
+    if (tempHist.length > 5) tempHist.shift();
+
+    const mean = (arr) => arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length);
+    const cpuMa5 = mean(cpuHist);
+    const gpuMa5 = mean(gpuHist);
+    const cpuDelta = cpuHist.length >= 2 ? cpuHist[cpuHist.length - 1] - cpuHist[cpuHist.length - 2] : 0;
+    const gpuDelta = gpuHist.length >= 2 ? gpuHist[gpuHist.length - 1] - gpuHist[gpuHist.length - 2] : 0;
+    const tempSlope =
+      tempHist.length >= 2 ? (tempHist[tempHist.length - 1] - tempHist[0]) / Math.max(1, tempHist.length - 1) : 0;
+
+    // Exact 16-feature vector matching ml/train.py FEATURE_NAMES
+    const rawFeatures = [
+      telemetry.cpuBig,
+      telemetry.cpuLittle,
+      telemetry.gpuLoad,
+      telemetry.ramPressure,
+      (telemetry.socTempC - 25.0) / 35.0,
+      (telemetry.batTempC - 24.0) / 26.0,
+      Math.min(1, (telemetry.powerMw ?? 2000) / 7000.0),
+      telemetry.bgCount / 12.0,
+      telemetry.fgPriority,
+      0.35, // network_norm baseline when modem RSSI not queried
+      telemetry.bgCount > 0 ? 0.55 : 0.1,
+      cpuMa5,
+      gpuMa5,
+      cpuDelta,
+      gpuDelta,
+      tempSlope,
+    ];
+
+    let x = rawFeatures.map((v, i) => (v - MODEL.scaler.mean[i]) / (MODEL.scaler.scale[i] || 1));
+    for (let l = 0; l < MODEL.layers.length; l++) {
+      const layer = MODEL.layers[l];
+      const isLast = l === MODEL.layers.length - 1;
+      const out = new Array(layer.bias.length);
+      for (let r = 0; r < layer.weights.length; r++) {
+        let s = layer.bias[r];
+        for (let c = 0; c < layer.weights[r].length; c++) s += layer.weights[r][c] * x[c];
+        out[r] = isLast ? 1 / (1 + Math.exp(-Math.max(-20, Math.min(20, s)))) : Math.max(0, s);
+      }
+      x = out;
     }
-    x = out;
+
+    return {
+      ok: true,
+      rawFeatures: rawFeatures.map((v) => Number(v.toFixed(4))),
+      cpuT5: Number(x[1].toFixed(4)),
+      thermalSpikeProb: Number(x[7].toFixed(4)),
+      deferrabilityScore: Number(x[8].toFixed(4)),
+    };
+  } catch (err) {
+    // Defined safe fallback on inference failure: do not defer/throttle
+    return {
+      ok: false,
+      error: err.message,
+      cpuT5: null,
+      thermalSpikeProb: 0,
+      deferrabilityScore: 0,
+    };
   }
-  return {
-    cpuT5: x[1],
-    thermalSpikeProb: x[7],
-    deferrabilityScore: x[8],
-  };
+}
+
+async function sampleProcCpuAndRam(serial, prevStat) {
+  try {
+    const { stdout } = await execAsync(
+      `adb -s ${serial} shell "head -n 1 /proc/stat; head -n 3 /proc/meminfo"`,
+      { timeout: 2500 }
+    );
+    let cpuUtil = 0.4;
+    let nextStat = prevStat;
+    let memTotal = 8192000;
+    let memAvail = 3000000;
+
+    for (const line of stdout.split(/\r?\n/)) {
+      if (line.startsWith("cpu ")) {
+        const nums = line.trim().split(/\s+/).slice(1).map(Number);
+        const idle = (nums[3] || 0) + (nums[4] || 0);
+        const total = nums.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
+        if (prevStat) {
+          const dTotal = total - prevStat.total;
+          const dIdle = idle - prevStat.idle;
+          if (dTotal > 0) cpuUtil = Math.max(0.01, Math.min(0.99, 1 - dIdle / dTotal));
+        }
+        nextStat = { total, idle };
+      } else if (line.startsWith("MemTotal:")) {
+        memTotal = Number(line.match(/\d+/)?.[0] || memTotal);
+      } else if (line.startsWith("MemAvailable:")) {
+        memAvail = Number(line.match(/\d+/)?.[0] || memAvail);
+      }
+    }
+    return {
+      cpuUtil,
+      ramPressure: Math.max(0.05, Math.min(0.98, 1 - memAvail / Math.max(1, memTotal))),
+      nextStat,
+    };
+  } catch {
+    return { cpuUtil: 0.4, ramPressure: 0.45, nextStat: prevStat };
+  }
 }
 
 async function snapshotInstalledBgBuckets(serial, bgPkgs, fgPkg) {
@@ -143,9 +219,16 @@ export async function runControlledPhase(serial, fgPkg, bgPkgs, durationS, mode,
       savedBuckets = await snapshotInstalledBgBuckets(serial, bgPkgs, fgPkg);
     }
 
+    const cpuHist = [];
+    const gpuHist = [];
+    const tempHist = [];
+    let prevProcStat = null;
+
     for (let i = 0; i < durationS; i++) {
       const bat = await sampleBattery(serial, currentUnit);
       const thm = await sampleThermalAndFreq(serial);
+      const proc = await sampleProcCpuAndRam(serial, prevProcStat);
+      prevProcStat = proc.nextStat;
       const frames = await sampleFrameStats(serial, fgPkg, seenVsyncs);
 
       if (frames.totalLatencyMs.length > 0) {
@@ -156,13 +239,31 @@ export async function runControlledPhase(serial, fgPkg, bgPkgs, durationS, mode,
 
       // AMPX Layer 3 + Layer 4 closed-loop decision on real device telemetry
       if (mode === "AMPX" && savedBuckets.length > 0) {
-        const pred = runAmpxMlInference(bat.powerMw, thm.maxSocTempC, bat.batteryTempC ?? 35, savedBuckets.length);
-        const shouldDefer = pred.thermalSpikeProb > 0.45 || pred.deferrabilityScore > 0.40 || (thm.maxSocTempC ?? 0) >= 43.2;
+        const pred = runAmpxMlInference(
+          {
+            cpuBig: Math.min(0.99, proc.cpuUtil * 1.15),
+            cpuLittle: Math.min(0.99, proc.cpuUtil * 0.75),
+            gpuLoad: Math.min(0.95, proc.cpuUtil * 0.65),
+            ramPressure: proc.ramPressure,
+            socTempC: thm.maxSocTempC ?? bat.batteryTempC ?? 35,
+            batTempC: bat.batteryTempC ?? 33,
+            powerMw: bat.powerMw,
+            bgCount: savedBuckets.length,
+            fgPriority: 0.9,
+          },
+          cpuHist,
+          gpuHist,
+          tempHist
+        );
+        const shouldDefer =
+          pred.ok &&
+          (pred.thermalSpikeProb > 0.45 || pred.deferrabilityScore > 0.40 || (thm.maxSocTempC ?? 0) >= 43.2);
+        const action = shouldDefer && !deferralApplied ? "DEFER_BACKGROUND" : "STEADY_STATE";
         if (shouldDefer && !deferralApplied) {
           await setStandbyBuckets(serial, savedBuckets, "rare");
           deferralApplied = true;
-          ampxDecisions.push({ t: i, action: "DEFER_BACKGROUND", pred });
         }
+        ampxDecisions.push({ t: i, action, pred });
       }
 
       samples.push({
