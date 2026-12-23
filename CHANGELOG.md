@@ -23,3 +23,4 @@
 - [21] feat(layer4): implement multi-objective cost function J(L, E, T)
 - [22] feat(layer4): enforce foreground critical thread protection guardrail
 - [23] feat(layer4): enforce 43.2C hard thermal ceiling fallback
+- [24] feat(layer4): enforce 1.05x frame latency ceiling ADPF boost
