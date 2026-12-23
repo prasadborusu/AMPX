@@ -17,6 +17,10 @@ AMPX is an on-device machine-learning resource intelligence engine that sits ins
 
 ## 2. End-to-End 6-Layer Architecture & Flowchart
 
+![AMPX Repository Architecture Diagram](docs/ampx-architecture-diagram.jpg)
+
+*Interactive map: [gitdiagram.com/prasadborusu/AMPX](https://gitdiagram.com/prasadborusu/AMPX)*
+
 ```mermaid
 flowchart TD
     L1["Layer 1: Telemetry Engine\nbig.LITTLE CPU, GPU, RAM, Power, SoC Temp"] --> L2["Layer 2: Workload Analyzer\n4-Class Classifier and Contention Detector"]
