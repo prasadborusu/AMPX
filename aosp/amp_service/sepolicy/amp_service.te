@@ -1,0 +1,15 @@
+# SELinux policy for AMPX in-OS daemon (vendor/sepolicy/private/amp_service.te)
+type amp_service, domain;
+type amp_service_exec, exec_type, vendor_file_type, file_type;
+
+init_daemon_domain(amp_service)
+
+# Allow reading /proc/stat, /sys/devices/system/cpu, /sys/class/thermal
+allow amp_service proc_stat:file r_file_perms;
+allow amp_service sysfs_thermal:file r_file_perms;
+allow amp_service sysfs_devices_system_cpu:file rw_file_perms;
+
+# Allow talking to PowerHAL / ADPF & ActivityManager/JobScheduler via Binder
+binder_use(amp_service)
+allow amp_service hal_power_service:service_manager find;
+allow amp_service activity_service:service_manager find;
