@@ -26,3 +26,4 @@
 - [24] feat(layer4): enforce 1.05x frame latency ceiling ADPF boost
 - [25] feat(layer4): add weak-signal network batching action
 - [26] feat(layer4): add background-assist LITTLE-core migration policy
+- [27] feat(layer4): generate human-readable explainability reason per tick
