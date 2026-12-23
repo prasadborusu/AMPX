@@ -39,3 +39,4 @@
 - [37] feat(layer6): adapt wLatency upward on observed frame drops
 - [38] test(bench): validate heavy_gaming_sync 8.25% energy savings
 - [39] test(bench): validate video_call_backup 12.58% energy savings
+- [40] test(bench): validate nav_music_weak_signal p95 latency reduction
