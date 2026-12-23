@@ -49,3 +49,4 @@
 - [47] feat(bridge): add ADB Android device auto-detection over USB/TCP
 - [48] feat(bridge): parse Android /proc/meminfo and dumpsys battery
 - [49] feat(bridge): parse Android mResumedActivity foreground package
+- [50] feat(bridge): parse Android top processes for live ML classification
