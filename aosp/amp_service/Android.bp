@@ -1,0 +1,25 @@
+cc_binary {
+    name: "amp_service",
+    vendor: true,
+    srcs: [
+        "src/AmpxService.cpp",
+        "src/AdpfHintWrapper.cpp",
+        "src/AmpxTfliteInference.cpp",
+    ],
+    local_include_dirs: ["include"],
+    shared_libs: [
+        "libandroid",
+        "liblog",
+        "libutils",
+        "libbinder_ndk",
+    ],
+    static_libs: [
+        "libtensorflowlite_c",
+    ],
+    cflags: [
+        "-Wall",
+        "-Werror",
+        "-Wextra",
+        "-O2",
+    ],
+}
