@@ -50,3 +50,4 @@
 - [48] feat(bridge): parse Android /proc/meminfo and dumpsys battery
 - [49] feat(bridge): parse Android mResumedActivity foreground package
 - [50] feat(bridge): parse Android top processes for live ML classification
+- [51] docs(aosp): document Magisk systemless daemon injection steps
