@@ -17,3 +17,4 @@
 - [15] feat(layer3): standardize 16-feature vector with offline StandardScaler
 - [16] feat(layer3): add rolling 5-tick moving average for CPU and GPU
 - [17] feat(layer3): compute temporal CPU and GPU first-order deltas
+- [18] feat(layer3): compute 4-tick SoC temperature slope feature
