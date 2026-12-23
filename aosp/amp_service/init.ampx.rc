@@ -1,0 +1,11 @@
+# AOSP Init Service Definition (placed in /vendor/etc/init/init.ampx.rc)
+# Runs AMPX inside the OS as a native privileged daemon (NOT a user-space app).
+
+service vendor.amp_service /vendor/bin/hw/amp_service
+    class main
+    user system
+    group system readproc
+    capabilities SYS_NICE
+    ioprio rt 4
+    writepid /dev/cpuset/system-background/tasks
+    onrestart restart vendor.amp_service
