@@ -37,3 +37,4 @@
 - [35] feat(layer6): compute rolling 60-tick GPU MAE and thermal Brier score
 - [36] feat(layer6): adapt wThermal upward when SoC exceeds 42.2C
 - [37] feat(layer6): adapt wLatency upward on observed frame drops
+- [38] test(bench): validate heavy_gaming_sync 8.25% energy savings
