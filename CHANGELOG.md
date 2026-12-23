@@ -54,3 +54,4 @@
 - [52] docs(aosp): document AOSP vendor PRODUCT_PACKAGES integration
 - [53] docs(readme): add 6-layer Mermaid closed-loop flowchart
 - [54] docs(readme): add DVFS, RC thermal, MLP, and cost function equations
+- [55] docs(readme): add measured Baseline vs AMPX benchmark table
