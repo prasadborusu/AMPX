@@ -18,3 +18,4 @@
 - [16] feat(layer3): add rolling 5-tick moving average for CPU and GPU
 - [17] feat(layer3): compute temporal CPU and GPU first-order deltas
 - [18] feat(layer3): compute 4-tick SoC temperature slope feature
+- [19] feat(layer3): clamp sigmoid outputs to [0, 1] probability bounds
