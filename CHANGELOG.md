@@ -41,3 +41,4 @@
 - [39] test(bench): validate video_call_backup 12.58% energy savings
 - [40] test(bench): validate nav_music_weak_signal p95 latency reduction
 - [41] test(bench): validate idle_overnight_drain 28.21% energy savings
+- [42] feat(bridge): implement 1Hz SSE telemetry stream on port 4100
