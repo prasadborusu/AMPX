@@ -19,14 +19,14 @@ AMPX is an on-device machine-learning resource intelligence engine that sits ins
 
 ```mermaid
 flowchart TD
-    L1["Layer 1: Telemetry Engine<br/>big.LITTLE CPU, GPU, RAM/LMK, Power (mW), SoC/Skin Temp"] --> L2["Layer 2: Workload Analyzer<br/>4-Class Process Classifier & Contention Detector"]
-    L2 --> L3["Layer 3: On-Device ML Predictor<br/>PyTorch MLP (16 -> 48 -> 32 -> 9)<br/>Predicts CPU/GPU t+1s,t+5s,t+10s, Energy & P(Thermal Spike)"]
-    L3 --> L4["Layer 4: Policy Optimizer<br/>Minimize J = wL*Latency + wE*Energy + wT*Thermal<br/>Enforces Guardrails (Never starve FG, 43.2C Ceiling)"]
-    L4 --> L5["Layer 5: OS Resource Coordinator<br/>ADPF Target Duration, Thermal Headroom,<br/>JobScheduler Deferral, big.LITTLE Affinity"]
+    L1["Layer 1: Telemetry Engine\nbig.LITTLE CPU, GPU, RAM, Power, SoC Temp"] --> L2["Layer 2: Workload Analyzer\n4-Class Classifier and Contention Detector"]
+    L2 --> L3["Layer 3: On-Device ML Predictor\nPyTorch MLP 16-48-32-9\nForecasts CPU/GPU, Energy, Thermal Spike"]
+    L3 --> L4["Layer 4: Policy Optimizer\nMinimize J = wL*Latency + wE*Energy + wT*Thermal\nGuardrails: FG Priority and 43.2C Ceiling"]
+    L4 --> L5["Layer 5: OS Resource Coordinator\nADPF Hints, JobScheduler, Cluster Affinity"]
     L5 --> OS["Android OS / SoC Hardware"]
-    OS --> L6["Layer 6: Online Feedback Loop<br/>Tracks Predicted vs Actual (MAE/RMSE/Brier)<br/>Updates Bias Correction & Policy Weights"]
-    L6 -.->|"Adapts bias & weights (wL, wE, wT)"| L3
-    L6 -.-> L4
+    OS --> L6["Layer 6: Online Feedback Loop\nTracks MAE/RMSE and Tunes Weights"]
+    L6 -. "Adapts bias and weights" .-> L3
+    L6 -. "Tunes wL, wE, wT" .-> L4
     OS --> L1
 ```
 
