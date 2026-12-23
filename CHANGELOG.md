@@ -11,3 +11,4 @@
 - [9] feat(layer1): support Perfetto traceEvents JSON schema normalization
 - [10] feat(layer2): detect thermal+CPU contention above 41.0C
 - [11] feat(layer2): detect weak-signal modem thermal contention below -100dBm
+- [12] feat(layer2): detect high RAM/LMK pressure contention above 80%
