@@ -106,7 +106,7 @@ async function readSocMaxTempC(serial) {
   }
 }
 
-async function sampleDeviceMetrics(serial, fgPkg) {
+async function sampleDeviceMetrics(serial, fgPkg, seenVsyncs = new Set()) {
   const cmd = `adb -s ${serial} shell "cat /sys/class/power_supply/battery/current_now 2>/dev/null || echo NA; cat /sys/class/power_supply/battery/voltage_now 2>/dev/null || echo NA; dumpsys battery | grep -E 'temperature|current|voltage'"`;
   const { stdout } = await execAsync(cmd, { timeout: 4000 });
   const lines = stdout.split(/\r?\n/).map((l) => l.trim());
@@ -132,8 +132,8 @@ async function sampleDeviceMetrics(serial, fgPkg) {
   const volt = rawVoltage !== null ? normalizeVoltageV(rawVoltage) : { v: 3.9, unit: "fallback" };
   const powerMw = curr.ma * volt.v;
 
-  // Sample per-frame durations from framestats (last ~120 frames since reset)
-  const frameDurationsMs = await sampleFrameStatsMs(serial, fgPkg);
+  // Sample deduplicated per-frame durations from framestats
+  const frameStats = await sampleFrameStatsMs(serial, fgPkg, seenVsyncs);
 
   return {
     batteryTempC: batteryTempC ?? 32.0,
@@ -143,38 +143,84 @@ async function sampleDeviceMetrics(serial, fgPkg) {
     currentUnit: curr.unit,
     rawVoltage,
     voltageUnit: volt.unit,
-    frameDurationsMs,
+    frameStats,
   };
 }
 
-async function sampleFrameStatsMs(serial, fgPkg) {
+async function sampleFrameStatsMs(serial, fgPkg, seenVsyncs) {
   try {
     const { stdout } = await execAsync(
       `adb -s ${serial} shell "dumpsys gfxinfo ${fgPkg} framestats"`,
       { timeout: 3000 }
     );
-    const durations = [];
+    const totalLatencyMs = [];
+    const renderDurationMs = [];
     let inProfile = false;
-    for (const line of stdout.split(/\r?\n/)) {
+    let idxFlags = 0;
+    let idxIntended = 1;
+    let idxVsync = 2;
+    let idxCompleted = 13;
+
+    for (const rawLine of stdout.split(/\r?\n/)) {
+      const line = rawLine.trim();
       if (line.includes("---PROFILEDATA---")) {
         inProfile = !inProfile;
         continue;
       }
-      if (!inProfile || line.startsWith("Flags")) continue;
+      if (!inProfile || !line) continue;
+      if (line.startsWith("Flags")) {
+        const headers = line.split(",");
+        const f = headers.indexOf("Flags");
+        const iv = headers.indexOf("IntendedVsync");
+        const v = headers.indexOf("Vsync");
+        const fc = headers.indexOf("FrameCompleted");
+        if (f >= 0) idxFlags = f;
+        if (iv >= 0) idxIntended = iv;
+        if (v >= 0) idxVsync = v;
+        if (fc >= 0) idxCompleted = fc;
+        continue;
+      }
+
       const cols = line.split(",");
-      if (cols.length >= 14) {
-        const flags = Number(cols[0]);
-        const intendedVsync = Number(cols[1]);
-        const frameCompleted = Number(cols[13]);
-        if (flags === 0 && intendedVsync > 0 && frameCompleted > intendedVsync) {
-          const ms = (frameCompleted - intendedVsync) / 1_000_000.0;
-          if (ms > 0.5 && ms < 250) durations.push(ms);
-        }
+      if (cols.length <= Math.max(idxFlags, idxIntended, idxVsync, idxCompleted)) continue;
+
+      const flags = Number(cols[idxFlags]);
+      const intendedVsync = Number(cols[idxIntended]);
+      const vsync = Number(cols[idxVsync]);
+      const frameCompleted = Number(cols[idxCompleted]);
+
+      // Reject non-zero Flags (skipped/invalid), non-finite, <=0, or INT64_MAX sentinel frames
+      const MAX_VALID_NS = 9e18;
+      if (
+        !Number.isFinite(flags) ||
+        flags !== 0 ||
+        !Number.isFinite(intendedVsync) ||
+        !Number.isFinite(vsync) ||
+        !Number.isFinite(frameCompleted) ||
+        intendedVsync <= 0 ||
+        vsync <= 0 ||
+        frameCompleted <= vsync ||
+        frameCompleted < intendedVsync ||
+        frameCompleted >= MAX_VALID_NS
+      ) {
+        continue;
+      }
+
+      // Deduplicate across 1s polling windows using unique IntendedVsync timestamp
+      const key = cols[idxIntended];
+      if (seenVsyncs.has(key)) continue;
+      seenVsyncs.add(key);
+
+      const totMs = (frameCompleted - intendedVsync) / 1_000_000.0;
+      const renMs = (frameCompleted - vsync) / 1_000_000.0;
+      if (totMs > 0.2 && totMs < 500 && renMs > 0.2 && renMs < 500) {
+        totalLatencyMs.push(totMs);
+        renderDurationMs.push(renMs);
       }
     }
-    return durations;
+    return { totalLatencyMs, renderDurationMs };
   } catch {
-    return [];
+    return { totalLatencyMs: [], renderDurationMs: [] };
   }
 }
 
@@ -237,7 +283,9 @@ async function runPhase(serial, fgPkg, durationS, mode) {
   await execAsync(`adb -s ${serial} shell "dumpsys gfxinfo ${fgPkg} reset"`).catch(() => {});
 
   const samples = [];
-  const allFrameMs = [];
+  const seenVsyncs = new Set();
+  const allTotalLatencyMs = [];
+  const allRenderDurationMs = [];
   let savedBuckets = [];
 
   if (mode === "AMPX") {
@@ -246,7 +294,7 @@ async function runPhase(serial, fgPkg, durationS, mode) {
   }
 
   for (let i = 0; i < durationS; i++) {
-    const m = await sampleDeviceMetrics(serial, fgPkg);
+    const m = await sampleDeviceMetrics(serial, fgPkg, seenVsyncs);
     samples.push({
       t: i,
       powerMw: m.powerMw,
@@ -255,12 +303,13 @@ async function runPhase(serial, fgPkg, durationS, mode) {
       rawCurrent: m.rawCurrent,
       rawVoltage: m.rawVoltage,
     });
-    if (m.frameDurationsMs.length > 0) {
-      allFrameMs.push(...m.frameDurationsMs);
+    if (m.frameStats.totalLatencyMs.length > 0) {
+      allTotalLatencyMs.push(...m.frameStats.totalLatencyMs);
+      allRenderDurationMs.push(...m.frameStats.renderDurationMs);
     }
     if ((i + 1) % 10 === 0) {
       console.log(
-        `  t=${i + 1}s | Power: ${m.powerMw.toFixed(0)} mW (${m.currentUnit}/${m.voltageUnit}) | Bat: ${m.batteryTempC.toFixed(1)}°C | SoC: ${m.socTempC ?? "N/A"}°C | FrameSamples: ${allFrameMs.length}`
+        `  t=${i + 1}s | Power: ${m.powerMw.toFixed(0)} mW (${m.currentUnit}/${m.voltageUnit}) | Bat: ${m.batteryTempC.toFixed(1)}°C | SoC: ${m.socTempC ?? "N/A"}°C | UniqueFrames: ${allTotalLatencyMs.length}`
       );
     }
     await new Promise((r) => setTimeout(r, 1000));
@@ -270,8 +319,9 @@ async function runPhase(serial, fgPkg, durationS, mode) {
     await restoreBgBuckets(serial, savedBuckets);
   }
 
-  const sortedFrames = [...allFrameMs].sort((a, b) => a - b);
-  const jankCount = sortedFrames.filter((ms) => ms > 16.67).length;
+  const sortedTotal = [...allTotalLatencyMs].sort((a, b) => a - b);
+  const sortedRender = [...allRenderDurationMs].sort((a, b) => a - b);
+  const jankCount = sortedTotal.filter((ms) => ms > 16.67).length;
   const totalEnergyMwh = samples.reduce((acc, s) => acc + s.powerMw / 3600.0, 0);
   const avgPowerMw = samples.reduce((acc, s) => acc + s.powerMw, 0) / samples.length;
   const peakBatTempC = Math.max(...samples.map((s) => s.batteryTempC));
@@ -287,11 +337,14 @@ async function runPhase(serial, fgPkg, durationS, mode) {
     peakSocTempC,
     totalEnergyMwh: Number(totalEnergyMwh.toFixed(3)),
     avgPowerMw: Number(avgPowerMw.toFixed(1)),
-    frameSampleCount: sortedFrames.length,
-    p50Ms: percentile(sortedFrames, 50),
-    p95Ms: percentile(sortedFrames, 95),
-    p99Ms: percentile(sortedFrames, 99),
-    jankPct: sortedFrames.length > 0 ? Number(((jankCount / sortedFrames.length) * 100).toFixed(2)) : null,
+    frameSampleCount: sortedTotal.length,
+    p50Ms: percentile(sortedTotal, 50),
+    p95Ms: percentile(sortedTotal, 95),
+    p99Ms: percentile(sortedTotal, 99),
+    renderP50Ms: percentile(sortedRender, 50),
+    renderP95Ms: percentile(sortedRender, 95),
+    renderP99Ms: percentile(sortedRender, 99),
+    jankPct: sortedTotal.length > 0 ? Number(((jankCount / sortedTotal.length) * 100).toFixed(2)) : null,
     deferredCount: savedBuckets.length,
     rawSamples: samples,
   };
