@@ -45,3 +45,4 @@
 - [43] feat(bridge): add Windows foreground HWND/PID detection via Win32 API
 - [44] feat(bridge): add real-time per-core CPU utilization delta sampler
 - [45] feat(bridge): add Win32_Battery charge level sampler
+- [46] feat(bridge): auto-classify live OS processes into 4 AMPX categories
