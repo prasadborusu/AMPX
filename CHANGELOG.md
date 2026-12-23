@@ -7,3 +7,4 @@
 - [5] perf(layer1): add modem tail power penalty under weak LTE signal
 - [6] perf(layer1): add temperature-dependent static leakage model
 - [7] perf(layer1): calibrate skin temperature thermal coupling constant
+- [8] perf(layer1): tune LMK memory pressure threshold at 88%
