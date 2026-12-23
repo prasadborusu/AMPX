@@ -38,3 +38,4 @@
 - [36] feat(layer6): adapt wThermal upward when SoC exceeds 42.2C
 - [37] feat(layer6): adapt wLatency upward on observed frame drops
 - [38] test(bench): validate heavy_gaming_sync 8.25% energy savings
+- [39] test(bench): validate video_call_backup 12.58% energy savings
