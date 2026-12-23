@@ -52,3 +52,4 @@
 - [50] feat(bridge): parse Android top processes for live ML classification
 - [51] docs(aosp): document Magisk systemless daemon injection steps
 - [52] docs(aosp): document AOSP vendor PRODUCT_PACKAGES integration
+- [53] docs(readme): add 6-layer Mermaid closed-loop flowchart
