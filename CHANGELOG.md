@@ -57,3 +57,4 @@
 - [55] docs(readme): add measured Baseline vs AMPX benchmark table
 - [56] style(ui): refine 6-layer pipeline card active state indicators
 - [57] style(ui): add thermal throttle threshold line on SoC chart
+- [58] style(ui): add baseline comparison overlay on power and temp charts
