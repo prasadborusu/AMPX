@@ -16,3 +16,4 @@
 - [14] feat(layer2): compute normalized foreground priority score
 - [15] feat(layer3): standardize 16-feature vector with offline StandardScaler
 - [16] feat(layer3): add rolling 5-tick moving average for CPU and GPU
+- [17] feat(layer3): compute temporal CPU and GPU first-order deltas
