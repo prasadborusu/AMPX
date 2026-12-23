@@ -10,3 +10,4 @@
 - [8] perf(layer1): tune LMK memory pressure threshold at 88%
 - [9] feat(layer1): support Perfetto traceEvents JSON schema normalization
 - [10] feat(layer2): detect thermal+CPU contention above 41.0C
+- [11] feat(layer2): detect weak-signal modem thermal contention below -100dBm
