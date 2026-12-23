@@ -1,0 +1,12 @@
+{
+  "model": "AmpxPredictorNet (MLP 16->48->32->9, ReLU + Sigmoid)",
+  "samples_train": 5700,
+  "samples_test": 1425,
+  "metrics": {
+    "cpu_t5_mae": 0.1068,
+    "cpu_t5_rmse": 0.1447,
+    "gpu_t5_mae": 0.0738,
+    "energy_mae_mw": 256.34,
+    "thermal_spike_accuracy": 1.0
+  }
+}
