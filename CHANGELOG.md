@@ -59,3 +59,4 @@
 - [57] style(ui): add thermal throttle threshold line on SoC chart
 - [58] style(ui): add baseline comparison overlay on power and temp charts
 - [59] chore(release): verify tsc -b and vite build production bundle
+- [60] chore(release): finalize AMPX v1.0.0 release
