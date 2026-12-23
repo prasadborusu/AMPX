@@ -22,3 +22,4 @@
 - [20] feat(layer3): apply bounded online bias correction to t+1s/t+5s/t+10s
 - [21] feat(layer4): implement multi-objective cost function J(L, E, T)
 - [22] feat(layer4): enforce foreground critical thread protection guardrail
+- [23] feat(layer4): enforce 43.2C hard thermal ceiling fallback
