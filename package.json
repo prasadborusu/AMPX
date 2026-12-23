@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "bridge": "node server/os_telemetry_bridge.mjs",
+    "bench:adb": "node scripts/adb_ab_benchmark.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
