@@ -5,3 +5,4 @@
 - [3] perf(layer1): refine DVFS LITTLE-cluster power exponent (1.18)
 - [4] perf(layer1): refine GPU dynamic power curve (1.50)
 - [5] perf(layer1): add modem tail power penalty under weak LTE signal
+- [6] perf(layer1): add temperature-dependent static leakage model
