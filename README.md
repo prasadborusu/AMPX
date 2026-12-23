@@ -2,6 +2,14 @@
 
 AMPX is an on-device machine-learning resource intelligence engine that sits inside the OS scheduling/power loop (via ADPF, `JobScheduler`, and `big.LITTLE` CPU affinity) to **amplify sustained foreground performance**, **prevent thermal throttling**, and **cut wasted energy** without starving background work.
 
+```text
+ml/                # PyTorch trace generator, trainer (AmpxPredictorNet), and exported weights
+src/core/          # 6-layer TypeScript engine (telemetry, classifier, MLP, policy, ADPF, feedback)
+src/components/    # OS-engineering dashboard, synchronized charts, and A/B benchmark suite
+server/            # Live 1Hz Windows + ADB Android SSE telemetry bridge
+aosp/amp_service/  # Native AOSP C++ daemon, init.ampx.rc, SELinux policy, ADPF/TFLite stubs
+```
+
 ---
 
 ## 1. How AMPX Amplifies Performance (With vs. Without AMPX)
@@ -52,7 +60,8 @@ A compact Multi-Layer Perceptron (`16 → 48 → 32 → 9`, trained in `ml/train
 
 $$\hat{\mathbf{y}} = \sigma\Bigl(W_3 \,\text{ReLU}\bigl(W_2 \,\text{ReLU}(W_1 \tilde{\mathbf{x}} + \mathbf{b}_1) + \mathbf{b}_2\bigr) + \mathbf{b}_3\Bigr), \quad \tilde{x}_i = \frac{x_i - \mu_i}{\sigma_i}$$
 
-Outputs $\hat{\mathbf{y}} \in [0,1]^9$ predict `cpu_t1`, `cpu_t5`, `cpu_t10`, `gpu_t1`, `gpu_t5`, `gpu_t10`, `energy_next`, `thermal_spike_prob`, and `deferrability_score` in **< 0.2 ms** per tick.
+Outputs $\hat{\mathbf{y}} \in [0,1]^9$ predict `cpu_t1`, `cpu_t5`, `cpu_t10`, `gpu_t1`, `gpu_t5`, `gpu_t10`, `energy_next`, `thermal_spike_prob`, and `deferrability_score` in **< 0.2 ms** per tick.  
+**Held-out model quality (`ml/artifacts/training_report.json`)**: `cpu_t5` MAE `0.1068` / RMSE `0.1447`, `gpu_t5` MAE `0.0738`, energy MAE `256.34 mW`, thermal spike classification accuracy `100%` (on synthetic multi-scenario traces).
 
 ### C. Multi-Objective Policy Cost Function (Layer 4)
 At each 1-second tick, Layer 4 evaluates the system state cost:
@@ -72,12 +81,12 @@ $$\beta_{t+1} = \text{clip}\Bigl(\beta_t + 0.04 \cdot \bigl(u_{\text{actual}}(t)
 
 ## 4. Measured A/B Benchmark Results (Baseline vs. AMPX)
 
-Executed on identical 180-second seeded workload traces (`src/core/simulator.ts` → `runAbBenchmark`):
+> **Note:** Simulated 180-second seeded trace benchmarks (`src/core/simulator.ts` → `runAbBenchmark`); hardware-in-the-loop ADB/Perfetto validation planned.
 
 | Scenario | Baseline Energy | AMPX Energy | **Energy Saved** | Baseline p95 Latency | AMPX p95 Latency | **Peak SoC Temp** |
 |---|---:|---:|---:|---:|---:|---:|
-| **Heavy Gaming + Background Sync** | 161.42 mWh | 148.10 mWh | **8.25% saved** | 18.95 ms (1.67% drops) | **16.51 ms (0.00% drops)** | 40.21°C → **38.60°C** |
-| **Video Call + Cloud Backup** | 107.28 mWh | 93.78 mWh | **12.58% saved** | 30.92 ms | **28.24 ms** | 35.99°C → **34.10°C** |
+| **Heavy Gaming + Background Sync** (60fps / 16.67 ms target) | 161.42 mWh | 148.10 mWh | **8.25% saved** | 18.95 ms (1.67% drops) | **16.51 ms (0.00% drops)** | 40.21°C → **38.60°C** |
+| **Video Call + Cloud Backup** (30fps / 33.33 ms target) | 107.28 mWh | 93.78 mWh | **12.58% saved** | 30.92 ms | **28.24 ms** (more headroom below 33.33 ms) | 35.99°C → **34.10°C** |
 | **Navigation + Music + Weak Signal** | 77.41 mWh | 77.95 mWh | -0.70% (modem-bound) | 16.86 ms | **15.76 ms** | 33.74°C → **33.74°C** |
 | **Idle Overnight Drain** | 30.41 mWh | 21.83 mWh | **28.21% saved** | 16.89 ms | **15.87 ms** | 33.53°C → **33.53°C** |
 
