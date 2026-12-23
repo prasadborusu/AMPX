@@ -29,3 +29,4 @@
 - [27] feat(layer4): generate human-readable explainability reason per tick
 - [28] feat(layer5): map target frame budget to ADPF nanoseconds
 - [29] feat(layer5): compute Android thermal headroom normalized to 43.5C
+- [30] feat(layer5): assign JobScheduler deferral windows (10s/15s)
