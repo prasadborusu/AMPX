@@ -14,3 +14,4 @@
 - [12] feat(layer2): detect high RAM/LMK pressure contention above 80%
 - [13] feat(layer2): detect background I/O big-cluster cycle contention
 - [14] feat(layer2): compute normalized foreground priority score
+- [15] feat(layer3): standardize 16-feature vector with offline StandardScaler
