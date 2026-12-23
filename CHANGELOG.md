@@ -25,3 +25,4 @@
 - [23] feat(layer4): enforce 43.2C hard thermal ceiling fallback
 - [24] feat(layer4): enforce 1.05x frame latency ceiling ADPF boost
 - [25] feat(layer4): add weak-signal network batching action
+- [26] feat(layer4): add background-assist LITTLE-core migration policy
