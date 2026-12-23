@@ -44,3 +44,4 @@
 - [42] feat(bridge): implement 1Hz SSE telemetry stream on port 4100
 - [43] feat(bridge): add Windows foreground HWND/PID detection via Win32 API
 - [44] feat(bridge): add real-time per-core CPU utilization delta sampler
+- [45] feat(bridge): add Win32_Battery charge level sampler
