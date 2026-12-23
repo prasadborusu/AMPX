@@ -48,3 +48,4 @@
 - [46] feat(bridge): auto-classify live OS processes into 4 AMPX categories
 - [47] feat(bridge): add ADB Android device auto-detection over USB/TCP
 - [48] feat(bridge): parse Android /proc/meminfo and dumpsys battery
+- [49] feat(bridge): parse Android mResumedActivity foreground package
