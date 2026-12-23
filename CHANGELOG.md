@@ -8,3 +8,4 @@
 - [6] perf(layer1): add temperature-dependent static leakage model
 - [7] perf(layer1): calibrate skin temperature thermal coupling constant
 - [8] perf(layer1): tune LMK memory pressure threshold at 88%
+- [9] feat(layer1): support Perfetto traceEvents JSON schema normalization
