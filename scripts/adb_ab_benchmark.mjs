@@ -16,6 +16,14 @@ import { exec } from "node:child_process";
 import { promisify } from "node:util";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
+
+// Ensure Android SDK platform-tools is on PATH if installed in default location
+const sdkPlatformTools = path.join(os.homedir(), "AppData", "Local", "Android", "Sdk", "platform-tools");
+if (fs.existsSync(sdkPlatformTools) && !(process.env.PATH || "").includes(sdkPlatformTools)) {
+  process.env.PATH = `${sdkPlatformTools}${path.delimiter}${process.env.PATH || ""}`;
+}
+
 import { checkPowerConditions } from "./bench_v2/battery_engine.mjs";
 import { detectDisplayRefreshHz } from "./bench_v2/frame_engine.mjs";
 import {

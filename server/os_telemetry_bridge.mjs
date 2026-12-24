@@ -11,8 +11,15 @@
 
 import http from "node:http";
 import os from "node:os";
+import fs from "node:fs";
+import path from "node:path";
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
+
+const sdkPlatformTools = path.join(os.homedir(), "AppData", "Local", "Android", "Sdk", "platform-tools");
+if (fs.existsSync(sdkPlatformTools) && !(process.env.PATH || "").includes(sdkPlatformTools)) {
+  process.env.PATH = `${sdkPlatformTools}${path.delimiter}${process.env.PATH || ""}`;
+}
 
 const execAsync = promisify(exec);
 const PORT = 4100;
